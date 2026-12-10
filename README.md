@@ -652,6 +652,10 @@ curl "http://localhost:8000/instance/INSTANCE-CODE/admin?admin=ADMIN-CODE&teache
 ```
 
 Returns instance metadata plus replay rows. This is used by `admin.html`.
+On the Cloudflare Worker, the dashboard sends `X-Instance-Admin-Code` and
+`X-Teacher-Key` for the instance, plus `X-Teacher-Access-Key` for the teacher who
+owns it. An administrator can use `X-Admin-Password` in place of the owning
+teacher's global key. The query parameters shown above still work.
 
 ### Download a full data export
 

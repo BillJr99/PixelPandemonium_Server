@@ -85,7 +85,7 @@ function corsHeaders(request: Request, env: Env): HeadersInit {
   return {
     "access-control-allow-origin": origin && originAllowed(request, env) ? origin : "*",
     "access-control-allow-methods": "GET, POST, OPTIONS",
-    "access-control-allow-headers": "Content-Type, Authorization, X-Requested-With, X-Instance-Key, X-Teacher-Key, X-Admin-Password",
+    "access-control-allow-headers": "Content-Type, Authorization, X-Requested-With, X-Instance-Key, X-Teacher-Key, X-Teacher-Access-Key, X-Instance-Admin-Code, X-Admin-Password",
     "access-control-allow-credentials": "true"
   };
 }
@@ -788,12 +788,16 @@ async function handleFetch(request: Request, env: Env): Promise<Response> {
       const code = decodeURIComponent(instanceMatch[1]);
       const action = instanceMatch[2];
       if (action === "admin" && request.method === "GET") {
-        const passwordError = code === "tetris" ? null : await adminPasswordError(request, env, url);
-        if (passwordError) return passwordError;
-        const found = await adminInstance(env, code, url.searchParams.get("admin"), request);
+        const access = await adminOrTeacherPortalAccess(request, env, url, undefined, code);
+        if (access.response) return access.response;
+        const admin = request.headers.get("x-instance-admin-code") || url.searchParams.get("admin");
+        const found = await adminInstance(env, code, admin, request);
         if (found.response) return found.response;
         if (found.error) return json(request, env, { error: found.error }, { status: found.status });
         const row = found.row!;
+        if (access.mode === "teacher" && String(row.TEACHER_ACCESS_KEY || "") !== access.teacherAccessKey) {
+          return authError(request, env, "teacher", "teacher-instance-owner", "Teacher key does not own this instance");
+        }
         const teacherError = await teacherAccessError(request, env, url, row);
         if (teacherError) return teacherError;
         const result = await env.DB.prepare("SELECT * FROM DATA WHERE INSTANCE_CODE = ? ORDER BY TIMESTAMP ASC, ID ASC").bind(code).all();
